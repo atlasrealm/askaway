@@ -1,0 +1,517 @@
+{% extends 'base.html' %}
+
+{% block title %}Answer Question - Ask Away{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <div class="content-section" style="max-width: 700px; margin: 0 auto;">
+
+        <div class="answer-header">
+            {% if not request.user.profile.can_ask_questions %}
+                <div class="credits-motivator">
+                    <div class="credit-icon">💫</div>
+                    <div class="credit-message">
+                        <h3>{{ request.user.profile.credits_needed }} more answers to ask a question!</h3>
+                        <div class="mini-progress-bar">
+                            <div class="mini-progress-fill" style="width: {{ request.user.profile.credits_progress_percentage }}%;"></div>
+                        </div>
+                        <span class="mini-progress-text">{{ request.user.profile.question_credits }}/5 questions asked</span>
+                    </div>
+                </div>
+            {% endif %}
+
+            <div class="question-progress">
+                <span class="progress-text">Answering Question</span>
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: {{ question.response_count|floatformat:0|mul:100|div:question.max_responses }}%;"></div>
+                </div>
+                <span class="progress-count">{{ question.response_count }}/{{ question.max_responses }} responses</span>
+            </div>
+        </div>
+
+        <div class="question-container">
+            <div class="question-card">
+                <div class="question-meta-info">
+                    <div class="question-badges">
+                        <span class="answer-type-badge">{{ question.get_answer_type_display }}</span>
+                        {% if question.target_gender != 'any' %}
+                            <span class="demographic-badge">{{ question.get_target_gender_display }}</span>
+                        {% endif %}
+                        {% if question.target_age_min or question.target_age_max %}
+                            <span class="demographic-badge">
+                                {% if question.target_age_min and question.target_age_max %}
+                                    {{ question.target_age_min }}-{{ question.target_age_max }} years
+                                {% elif question.target_age_min %}
+                                    {{ question.target_age_min }}+ years
+                                {% else %}
+                                    Under {{ question.target_age_max }} years
+                                {% endif %}
+                            </span>
+                        {% endif %}
+                    </div>
+
+                    {% if not question.is_anonymous %}
+                        <div class="question-author">
+                            Asked {{ question.created_at|timesince }} ago
+                        </div>
+                    {% else %}
+                        <div class="question-author">
+                            Asked anonymously {{ question.created_at|timesince }} ago
+                        </div>
+                    {% endif %}
+                </div>
+
+                <h1 class="question-title">{{ question.title }}</h1>
+
+                {% if question.description %}
+                    <div class="question-description">
+                        {{ question.description|linebreaks }}
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="answer-form-container">
+                <form method="post" class="answer-form">
+                    {% csrf_token %}
+
+                    <div class="form-section">
+                        <h3>Your Answer</h3>
+
+                        {% if question.answer_type == 'yes_no' %}
+                            <div class="radio-options yes-no-options">
+                                {% for value, label in form.answer.field.choices %}
+                                    <label class="radio-option">
+                                        <input type="radio" name="answer" value="{{ value }}" required>
+                                        <span class="radio-custom"></span>
+                                        <span class="radio-label">{{ label }}</span>
+                                    </label>
+                                {% endfor %}
+                            </div>
+
+                        {% elif question.answer_type == 'scale' %}
+                            <div class="scale-description">
+                                <p>Rate from {{ question.min_value }} to {{ question.max_value }}</p>
+                            </div>
+                            <div class="radio-options scale-options">
+                                {% for value, label in form.answer.field.choices %}
+                                    <label class="radio-option scale-option">
+                                        <input type="radio" name="answer" value="{{ value }}" required>
+                                        <span class="scale-number">{{ value }}</span>
+                                    </label>
+                                {% endfor %}
+                            </div>
+
+                        {% elif question.answer_type == 'range' %}
+                            <div class="range-input">
+                                <label for="{{ form.answer.id_for_label }}">
+                                    Enter a number between {{ question.min_value }} and {{ question.max_value }}
+                                </label>
+                                {{ form.answer }}
+                            </div>
+
+                        {% elif question.answer_type == 'multiple_choice' %}
+                            <div class="radio-options choice-options">
+                                {% for value, label in form.answer.field.choices %}
+                                    <label class="radio-option choice-option">
+                                        <input type="radio" name="answer" value="{{ value }}" required>
+                                        <span class="radio-custom"></span>
+                                        <span class="radio-label">{{ label }}</span>
+                                    </label>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+
+                        {% if form.answer.errors %}
+                            <div class="form-error">{{ form.answer.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="form-actions">
+                        <a href="{% url 'dashboard:skip_question' question.id %}?next={% url 'dashboard:browse_questions' %}" class="btn btn-ghost">Skip Question</a>
+                        <div class="primary-actions">
+                            <a href="{% url 'dashboard:browse_questions' %}" class="btn btn-secondary">Back to Browse</a>
+                            <button type="submit" class="btn btn-primary">Submit Answer</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.answer-header {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.credits-motivator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 15px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 20px;
+    border-radius: 16px;
+    margin-bottom: 20px;
+}
+
+.credit-icon {
+    font-size: 2rem;
+}
+
+.credit-message h3 {
+    margin: 0 0 10px 0;
+    font-size: 1.2rem;
+}
+
+.mini-progress-bar {
+    width: 200px;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-bottom: 8px;
+}
+
+.mini-progress-fill {
+    height: 100%;
+    background: white;
+    border-radius: 3px;
+    transition: width 0.3s ease;
+}
+
+.mini-progress-text {
+    font-size: 0.9rem;
+    opacity: 0.9;
+}
+
+.question-progress {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+}
+
+.progress-text {
+    color: #4a5568;
+    font-weight: 500;
+}
+
+.progress-bar {
+    width: 200px;
+    height: 8px;
+    background: #e2e8f0;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    transition: width 0.3s ease;
+}
+
+.progress-count {
+    color: #718096;
+    font-size: 0.9rem;
+}
+
+.question-container {
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+}
+
+.question-card {
+    background: white;
+    border-radius: 16px;
+    padding: 30px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    border-left: 4px solid #667eea;
+}
+
+.question-meta-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.question-badges {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.answer-type-badge {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.demographic-badge {
+    background: #f7fafc;
+    color: #4a5568;
+    border: 1px solid #e2e8f0;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.question-author {
+    color: #718096;
+    font-size: 0.9rem;
+}
+
+.question-title {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #2d3748;
+    margin-bottom: 15px;
+    line-height: 1.3;
+}
+
+.question-description {
+    color: #4a5568;
+    font-size: 1.1rem;
+    line-height: 1.6;
+}
+
+.answer-form-container {
+    background: white;
+    border-radius: 16px;
+    padding: 30px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+}
+
+.form-section h3 {
+    color: #2d3748;
+    margin-bottom: 20px;
+    font-size: 1.4rem;
+}
+
+.radio-options {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.radio-option {
+    display: flex;
+    align-items: center;
+    padding: 15px 20px;
+    border: 2px solid #e2e8f0;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: #f8fafc;
+}
+
+.radio-option:hover {
+    border-color: #667eea;
+    background: rgba(102, 126, 234, 0.05);
+}
+
+.radio-option input[type="radio"] {
+    display: none;
+}
+
+.radio-option input[type="radio"]:checked + .radio-custom {
+    background: #667eea;
+    border-color: #667eea;
+}
+
+.radio-option input[type="radio"]:checked + .radio-custom::after {
+    display: block;
+}
+
+.radio-custom {
+    width: 20px;
+    height: 20px;
+    border: 2px solid #cbd5e0;
+    border-radius: 50%;
+    margin-right: 12px;
+    position: relative;
+    background: white;
+    transition: all 0.3s ease;
+}
+
+.radio-custom::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: white;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: none;
+}
+
+.radio-label {
+    font-weight: 500;
+    color: #2d3748;
+    font-size: 1.1rem;
+}
+
+/* Yes/No specific styles */
+.yes-no-options .radio-option {
+    flex-direction: row;
+    justify-content: center;
+    font-size: 1.2rem;
+    font-weight: 600;
+    min-height: 60px;
+}
+
+/* Scale specific styles */
+.scale-description {
+    text-align: center;
+    margin-bottom: 20px;
+    color: #4a5568;
+}
+
+.scale-options {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+
+.scale-option {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    width: 60px;
+    height: 60px;
+    padding: 10px;
+}
+
+.scale-option input[type="radio"]:checked ~ .scale-number {
+    color: white;
+}
+
+.scale-option:hover .scale-number {
+    color: #667eea;
+}
+
+.scale-option input[type="radio"]:checked + .scale-number {
+    color: white;
+}
+
+.scale-number {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #2d3748;
+    transition: color 0.3s ease;
+}
+
+.scale-option input[type="radio"]:checked {
+    background: #667eea;
+}
+
+/* Range input styles */
+.range-input {
+    text-align: center;
+}
+
+.range-input label {
+    display: block;
+    margin-bottom: 15px;
+    font-weight: 500;
+    color: #4a5568;
+}
+
+.range-input input {
+    width: 120px;
+    padding: 12px 16px;
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 1.2rem;
+    text-align: center;
+    transition: border-color 0.3s ease;
+}
+
+.range-input input:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+/* Multiple choice styles */
+.choice-options .radio-option {
+    align-items: flex-start;
+    padding: 20px;
+}
+
+.form-error {
+    color: #dc3545;
+    margin-top: 10px;
+    font-weight: 500;
+}
+
+.form-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 40px;
+    padding-top: 30px;
+    border-top: 2px solid #f1f5f9;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.primary-actions {
+    display: flex;
+    gap: 15px;
+}
+
+
+@media (max-width: 768px) {
+    .question-title {
+        font-size: 1.6rem;
+    }
+
+    .question-meta-info {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .form-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .primary-actions {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .scale-options {
+        gap: 8px;
+    }
+
+    .scale-option {
+        width: 50px;
+        height: 50px;
+    }
+
+    .scale-number {
+        font-size: 1.2rem;
+    }
+}
+
+</style>
+{% endblock %}

@@ -1,0 +1,362 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Ask Away{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <div class="content-section">
+
+        <div class="dashboard-header">
+            <h1>Welcome back!</h1>
+            <p>Manage your questions and explore what others are asking</p>
+            <div class="quick-actions">
+                <a href="{% url 'dashboard:ask_question' %}" class="btn btn-primary btn-lg">Ask a Question</a>
+                <a href="{% url 'dashboard:profile_setup' %}" class="btn btn-secondary">Update Profile</a>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            <div class="dashboard-card">
+                <div class="card-header">
+                    <h3>🎯 Question Credits</h3>
+                </div>
+                {% if profile.can_ask_questions %}
+                    <div class="credits-unlocked">
+                        <div class="unlock-icon">✅</div>
+                        <h4>Ready to ask a question!</h4>
+                        <p>You have {{ profile.question_credits }} credits. Each question costs 5 credits.</p>
+                        {% if profile.question_credits >= 10 %}
+                            <p class="bonus-message">💰 You have enough credits for multiple questions!</p>
+                        {% endif %}
+                    </div>
+                {% else %}
+                    <div class="credits-progress">
+                        <div class="progress-header">
+                            <h4>{{ profile.credits_needed }} more answers needed</h4>
+                            <p>Answer questions to earn credits for asking</p>
+                        </div>
+                        <div class="credit-progress-bar">
+                            <div class="credit-progress-fill" style="width: {{ profile.credits_progress_percentage }}%;"></div>
+                        </div>
+                        <div class="progress-stats">
+                            <span>{{ profile.question_credits }}/5 questions asked</span>
+                            <span>{{ profile.credits_progress_percentage|floatformat:0 }}% complete</span>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-header">
+                    <h3>📊 Your Stats</h3>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Questions Asked:</span>
+                    <span class="stat-value">{{ user_questions.count }}</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Questions Answered:</span>
+                    <span class="stat-value">{{ profile.questions_answered }}</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Question Credits:</span>
+                    <span class="stat-value">{{ profile.question_credits }}</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Reputation Score:</span>
+                    <span class="stat-value">{{ profile.reputation_score }}</span>
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+                <div class="card-header">
+                    <h3>❓ Your Recent Questions</h3>
+                </div>
+                {% if user_questions %}
+                    {% for question in user_questions %}
+                        <div class="question-item">
+                            <div class="question-title">{{ question.title }}</div>
+                            <div class="question-meta">
+                                <span class="status status-{{ question.status }}">{{ question.get_status_display }}</span>
+                                <span class="responses">{{ question.response_count }} responses</span>
+                                {% if question.status == 'approved' %}
+                                    <a href="{% url 'dashboard:question_results' question.id %}" class="view-results">View Results</a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="empty-state">You haven't asked any questions yet. <a href="{% url 'dashboard:ask_question' %}">Ask your first question!</a></p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+
+.dashboard-header {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.dashboard-header h1 {
+    font-size: 2.5rem;
+    margin-bottom: 10px;
+}
+
+.dashboard-header p {
+    font-size: 1.2rem;
+    color: #718096;
+    margin-bottom: 30px;
+}
+
+.quick-actions {
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 30px;
+    margin-top: 40px;
+}
+
+.dashboard-card {
+    background: white;
+    border-radius: 16px;
+    padding: 30px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    border: 1px solid #e2e8f0;
+}
+
+.card-header {
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+    border-bottom: 2px solid #f1f5f9;
+}
+
+.card-header h3 {
+    font-size: 1.3rem;
+    margin: 0;
+    color: #2d3748;
+}
+
+.stat-item {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 15px;
+    padding: 10px 0;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.stat-label {
+    color: #718096;
+}
+
+.stat-value {
+    font-weight: 600;
+    color: #2d3748;
+}
+
+.question-item {
+    margin-bottom: 20px;
+    padding: 15px;
+    background: #f8fafc;
+    border-radius: 12px;
+    border-left: 4px solid #667eea;
+}
+
+.question-title {
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: #2d3748;
+}
+
+.question-meta {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.status {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.status-pending {
+    background: #fed7aa;
+    color: #9a3412;
+}
+
+.status-approved {
+    background: #bbf7d0;
+    color: #166534;
+}
+
+.status-rejected {
+    background: #fecaca;
+    color: #991b1b;
+}
+
+.responses {
+    color: #718096;
+    font-size: 0.9rem;
+}
+
+.answer-type {
+    color: #667eea;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.view-results, .answer-btn {
+    color: #667eea;
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 0.9rem;
+}
+
+.view-results:hover, .answer-btn:hover {
+    text-decoration: underline;
+}
+
+.empty-state {
+    color: #718096;
+    font-style: italic;
+    text-align: center;
+    padding: 20px;
+}
+
+.empty-state a {
+    color: #667eea;
+    text-decoration: none;
+}
+
+.empty-state a:hover {
+    text-decoration: underline;
+}
+
+.profile-complete, .profile-incomplete {
+    text-align: center;
+}
+
+.profile-info {
+    margin-top: 15px;
+    text-align: left;
+}
+
+.profile-info p {
+    margin-bottom: 8px;
+    color: #4a5568;
+}
+
+.profile-benefit {
+    margin-top: 15px;
+    padding: 12px;
+    background: #f0fff4;
+    border-radius: 8px;
+    color: #2d5016;
+    font-size: 0.9rem;
+    border-left: 3px solid #48bb78;
+}
+
+.profile-explanation {
+    margin: 10px 0;
+    color: #718096;
+    font-size: 0.95rem;
+    line-height: 1.4;
+}
+
+.bonus-message {
+    margin-top: 12px;
+    padding: 10px 15px;
+    background: #f0fff4;
+    border-radius: 8px;
+    color: #2d5016;
+    font-size: 0.9rem;
+    font-weight: 500;
+    border-left: 3px solid #48bb78;
+}
+
+
+.credits-unlocked {
+    text-align: center;
+    padding: 20px;
+}
+
+.unlock-icon {
+    font-size: 3rem;
+    margin-bottom: 15px;
+}
+
+.credits-unlocked h4 {
+    color: #22c55e;
+    font-size: 1.3rem;
+    margin-bottom: 10px;
+}
+
+.credits-unlocked p {
+    color: #4a5568;
+    line-height: 1.5;
+}
+
+.credits-progress {
+    text-align: center;
+    padding: 20px;
+}
+
+.progress-header h4 {
+    color: #2d3748;
+    font-size: 1.2rem;
+    margin-bottom: 8px;
+}
+
+.progress-header p {
+    color: #718096;
+    margin-bottom: 20px;
+    font-size: 0.95rem;
+}
+
+.credit-progress-bar {
+    width: 100%;
+    height: 12px;
+    background: #e2e8f0;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 15px;
+}
+
+.credit-progress-fill {
+    height: 100%;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 6px;
+    transition: width 0.5s ease;
+}
+
+.progress-stats {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.9rem;
+    color: #4a5568;
+    font-weight: 500;
+}
+
+@media (max-width: 768px) {
+    .dashboard-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .question-meta {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+</style>
+{% endblock %}

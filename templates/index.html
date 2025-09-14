@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+
+{% block title %}Ask Away - Get Real Answers{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="container">
+        <h1>Ask Away</h1>
+        <p>Get honest opinions from real people, targeted exactly how you want them.</p>
+
+        <div class="auth-buttons">
+            <a href="{% url 'accounts:signup' %}" class="btn btn-primary btn-lg">
+                Start Asking Questions
+            </a>
+            <a href="{% url 'accounts:login' %}" class="btn btn-secondary">
+                Sign In
+            </a>
+        </div>
+
+        <div class="hero-examples">
+            <div class="example-bubble">
+                💭 "What do women think about this outfit?"
+            </div>
+            <div class="example-bubble">
+                🗳️ "How do millennials rate this candidate?"
+            </div>
+            <div class="example-bubble">
+                📊 "Rate my dating profile 1-10"
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="main-content">
+    <div class="content-section">
+        <div class="features-simple">
+            <div class="feature-simple">
+                <div class="feature-number">1</div>
+                <h3>Ask Your Question</h3>
+                <p>Target specific demographics</p>
+            </div>
+
+            <div class="feature-arrow">→</div>
+
+            <div class="feature-simple">
+                <div class="feature-number">2</div>
+                <h3>Get Real Answers</h3>
+                <p>From verified real people</p>
+            </div>
+
+            <div class="feature-arrow">→</div>
+
+            <div class="feature-simple">
+                <div class="feature-number">3</div>
+                <h3>Make Decisions</h3>
+                <p>Based on honest feedback</p>
+            </div>
+        </div>
+
+        <div class="popular-questions">
+            <h2 class="section-title">Popular Question Types</h2>
+            <div class="question-grid">
+                <div class="question-type">
+                    <span class="question-icon">💬</span>
+                    <h4>Personal Feedback</h4>
+                </div>
+                <div class="question-type">
+                    <span class="question-icon">🗳️</span>
+                    <h4>Political Opinions</h4>
+                </div>
+                <div class="question-type">
+                    <span class="question-icon">👔</span>
+                    <h4>Style & Appearance</h4>
+                </div>
+                <div class="question-type">
+                    <span class="question-icon">🏠</span>
+                    <h4>Life Decisions</h4>
+                </div>
+            </div>
+        </div>
+
+        <div class="final-cta">
+            <h2>Ready to get started?</h2>
+            <a href="{% url 'accounts:signup' %}" class="btn btn-primary btn-xl">
+                Ask Your First Question
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

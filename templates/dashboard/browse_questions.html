@@ -1,0 +1,788 @@
+{% extends 'base.html' %}
+
+{% block title %}Browse Questions - Ask Away{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <div class="content-section">
+
+        <div class="browse-header">
+            <h1>Answer Questions</h1>
+            <p class="browse-instructions">Tap your answer or swipe to skip • Earn credits for each response</p>
+        </div>
+
+        {% if question_forms %}
+            <div class="card-stack" id="cardStack">
+                {% for qf in question_forms %}
+                    <div class="question-card-tinder" data-question-id="{{ qf.question.id }}" style="z-index: {{ question_forms|length|add:'-'|add:forloop.counter0 }}">
+                        <div class="question-header">
+                            <h3>{{ qf.question.title }}</h3>
+                            <div class="question-badges">
+                                <span class="answer-type-badge">{{ qf.question.get_answer_type_display }}</span>
+                                {% if qf.question.target_gender != 'any' %}
+                                    <span class="demographic-badge">{{ qf.question.get_target_gender_display }}</span>
+                                {% endif %}
+                                {% if qf.question.target_age_min or qf.question.target_age_max %}
+                                    <span class="demographic-badge">
+                                        {% if qf.question.target_age_min and qf.question.target_age_max %}
+                                            {{ qf.question.target_age_min }}-{{ qf.question.target_age_max }} years
+                                        {% elif qf.question.target_age_min %}
+                                            {{ qf.question.target_age_min }}+ years
+                                        {% else %}
+                                            Under {{ qf.question.target_age_max }} years
+                                        {% endif %}
+                                    </span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="question-description">
+                            {{ qf.question.description }}
+                        </div>
+
+                        <div class="question-meta">
+                            <span class="responses-count">{{ qf.question.response_count }}/{{ qf.question.max_responses }} responses</span>
+                            <span class="created-date">{{ qf.question.created_at|timesince }} ago</span>
+                        </div>
+
+                        <form class="answer-form-inline" data-question-id="{{ qf.question.id }}">
+                            {% csrf_token %}
+
+                            {% if qf.question.answer_type == 'yes_no' %}
+                                <div class="answer-options yes-no-options">
+                                    {% for value, label in qf.form.answer.field.choices %}
+                                        <label class="answer-option">
+                                            <input type="radio" name="answer" value="{{ value }}" required>
+                                            <span class="answer-label">{{ label }}</span>
+                                        </label>
+                                    {% endfor %}
+                                </div>
+
+                            {% elif qf.question.answer_type == 'scale' %}
+                                <div class="scale-description">
+                                    <p>Rate from {{ qf.question.min_value }} to {{ qf.question.max_value }}</p>
+                                </div>
+                                <div class="answer-options scale-options">
+                                    {% for value, label in qf.form.answer.field.choices %}
+                                        <label class="answer-option scale-option">
+                                            <input type="radio" name="answer" value="{{ value }}" required>
+                                            <span class="scale-number">{{ value }}</span>
+                                        </label>
+                                    {% endfor %}
+                                </div>
+
+                            {% elif qf.question.answer_type == 'range' %}
+                                <div class="range-input">
+                                    <label>Enter a number between {{ qf.question.min_value }} and {{ qf.question.max_value }}</label>
+                                    <input type="number" name="answer" min="{{ qf.question.min_value }}" max="{{ qf.question.max_value }}" required>
+                                </div>
+
+                            {% elif qf.question.answer_type == 'multiple_choice' %}
+                                <div class="answer-options choice-options">
+                                    {% for value, label in qf.form.answer.field.choices %}
+                                        <label class="answer-option choice-option">
+                                            <input type="radio" name="answer" value="{{ value }}" required>
+                                            <span class="answer-label">{{ label }}</span>
+                                        </label>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+
+                            <button type="submit" class="submit-answer-btn">Submit Answer</button>
+                        </form>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <div class="skip-action">
+                <button class="skip-btn-integrated" id="skipBtn">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                    Skip Question
+                </button>
+            </div>
+
+            <div class="progress-indicator">
+                <span id="currentQuestion">1</span> of <span id="totalQuestions">{{ question_forms|length }}</span>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <div class="empty-icon">🎯</div>
+                <h3>No questions available</h3>
+                <p>There are no new questions for your demographic at the moment.</p>
+                <p>Check back later or <a href="{% url 'dashboard:ask_question' %}">ask a question</a> yourself!</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.browse-header {
+    text-align: center;
+}
+
+.browse-header h1 {
+    font-size: 2.5rem;
+    margin-bottom: 10px;
+    color: #2d3748;
+}
+
+.browse-instructions {
+    color: #718096;
+    font-size: 1rem;
+    margin-bottom: 30px;
+    opacity: 0.8;
+}
+
+.browse-actions {
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.card-stack {
+    position: relative;
+    width: 100%;
+    max-width: 400px;
+    height: 500px;
+    margin: 0 auto 40px;
+}
+
+.question-card-tinder {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: white;
+    border-radius: 20px;
+    padding: 30px;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.12);
+    border: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    cursor: grab;
+    transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    user-select: none;
+}
+
+.question-card-tinder:active {
+    cursor: grabbing;
+}
+
+.question-card-tinder.dragging {
+    transition: none;
+}
+
+.question-card-tinder.animate-out {
+    transition: transform 0.3s ease-out, opacity 0.3s ease-out;
+}
+
+.question-header {
+    margin-bottom: 15px;
+}
+
+.question-header h3 {
+    font-size: 1.3rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+    color: #2d3748;
+    line-height: 1.4;
+}
+
+.question-badges {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.answer-type-badge {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.demographic-badge {
+    background: #f7fafc;
+    color: #4a5568;
+    border: 1px solid #e2e8f0;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.question-description {
+    color: #4a5568;
+    line-height: 1.6;
+    margin-bottom: 20px;
+}
+
+.question-meta {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    font-size: 0.9rem;
+    color: #718096;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.responses-count {
+    font-weight: 500;
+}
+
+.skip-action {
+    display: flex;
+    justify-content: center;
+    margin: 20px 0;
+}
+
+.skip-btn-integrated {
+    background: rgba(255, 107, 107, 0.1);
+    border: 2px solid rgba(255, 107, 107, 0.3);
+    color: #ff6b6b;
+    padding: 12px 24px;
+    border-radius: 50px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.3s ease;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+}
+
+.skip-btn-integrated:hover {
+    background: rgba(255, 107, 107, 0.15);
+    border-color: rgba(255, 107, 107, 0.5);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 15px rgba(255, 107, 107, 0.2);
+}
+
+.skip-btn-integrated:active {
+    transform: translateY(0);
+    background: rgba(255, 107, 107, 0.2);
+}
+
+.skip-btn-integrated svg {
+    opacity: 0.8;
+}
+
+.progress-indicator {
+    text-align: center;
+    color: #718096;
+    font-weight: 500;
+    margin-bottom: 20px;
+}
+
+.answer-form-inline {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.answer-options {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.answer-option {
+    display: flex;
+    align-items: center;
+    padding: 12px 16px;
+    border: 2px solid #e2e8f0;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: #f8fafc;
+}
+
+.answer-option:hover {
+    border-color: #667eea;
+    background: rgba(102, 126, 234, 0.05);
+}
+
+.answer-option input[type="radio"] {
+    margin-right: 10px;
+    transform: scale(1.2);
+    accent-color: #667eea;
+}
+
+.answer-option input[type="radio"]:checked ~ .answer-label {
+    color: #667eea;
+    font-weight: 600;
+}
+
+.answer-label {
+    font-weight: 500;
+    color: #2d3748;
+    flex: 1;
+}
+
+/* Yes/No specific styles */
+.yes-no-options {
+    flex-direction: row;
+    gap: 10px;
+}
+
+.yes-no-options .answer-option {
+    flex: 1;
+    justify-content: center;
+    font-weight: 600;
+    min-height: 50px;
+}
+
+/* Scale specific styles */
+.scale-description {
+    text-align: center;
+    margin-bottom: 15px;
+    color: #4a5568;
+    font-size: 0.9rem;
+}
+
+.scale-options {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+
+.scale-option {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    width: 45px;
+    height: 45px;
+    padding: 8px;
+    border-radius: 50%;
+}
+
+.scale-option input[type="radio"] {
+    display: none;
+}
+
+.scale-option:hover .scale-number {
+    color: #667eea;
+}
+
+.scale-option input[type="radio"]:checked + .scale-number {
+    color: white;
+}
+
+.scale-option input[type="radio"]:checked ~ .scale-number {
+    color: white;
+}
+
+.scale-option:has(input[type="radio"]:checked) {
+    background: #667eea;
+    border-color: #667eea;
+}
+
+.scale-number {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #2d3748;
+    transition: color 0.3s ease;
+}
+
+/* Range input styles */
+.range-input {
+    text-align: center;
+}
+
+.range-input label {
+    display: block;
+    margin-bottom: 10px;
+    font-weight: 500;
+    color: #4a5568;
+    font-size: 0.9rem;
+}
+
+.range-input input {
+    width: 100px;
+    padding: 10px 12px;
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 1.1rem;
+    text-align: center;
+    transition: border-color 0.3s ease;
+}
+
+.range-input input:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+/* Multiple choice styles */
+.choice-options .answer-option {
+    align-items: flex-start;
+    padding: 15px;
+}
+
+.submit-answer-btn {
+    width: 100%;
+    background: linear-gradient(135deg, #51cf66, #37b24d);
+    color: white;
+    border: none;
+    padding: 12px;
+    border-radius: 12px;
+    font-weight: 600;
+    font-size: 1rem;
+    transition: all 0.3s ease;
+    cursor: pointer;
+    margin-top: 10px;
+}
+
+.submit-answer-btn:hover {
+    background: linear-gradient(135deg, #37b24d, #2f9e44);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 15px rgba(81, 207, 102, 0.3);
+}
+
+.submit-answer-btn:active {
+    transform: translateY(0);
+}
+
+
+
+.empty-state {
+    text-align: center;
+    padding: 80px 20px;
+    color: #718096;
+}
+
+.empty-icon {
+    font-size: 4rem;
+    margin-bottom: 20px;
+}
+
+.empty-state h3 {
+    font-size: 1.8rem;
+    color: #2d3748;
+    margin-bottom: 15px;
+}
+
+.empty-state p {
+    font-size: 1.1rem;
+    margin-bottom: 10px;
+}
+
+.empty-state a {
+    color: #667eea;
+    text-decoration: none;
+}
+
+.empty-state a:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 768px) {
+    .card-stack {
+        max-width: 350px;
+        height: 500px;
+    }
+
+    .question-card-tinder {
+        padding: 20px;
+    }
+
+    .skip-btn-integrated {
+        padding: 10px 20px;
+        font-size: 0.85rem;
+    }
+
+    .answer-option {
+        padding: 10px 12px;
+    }
+
+    .yes-no-options .answer-option {
+        min-height: 45px;
+        font-size: 0.9rem;
+    }
+
+    .scale-option {
+        width: 40px;
+        height: 40px;
+    }
+
+    .scale-number {
+        font-size: 1rem;
+    }
+
+    .range-input input {
+        width: 80px;
+    }
+
+    .submit-answer-btn {
+        padding: 10px;
+        font-size: 0.9rem;
+    }
+}
+
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const cardStack = document.getElementById('cardStack');
+    const skipBtn = document.getElementById('skipBtn');
+    const answerBtn = document.getElementById('answerBtn');
+    const currentQuestionSpan = document.getElementById('currentQuestion');
+    const totalQuestionsSpan = document.getElementById('totalQuestions');
+
+    let currentIndex = 0;
+    let cards = Array.from(document.querySelectorAll('.question-card-tinder'));
+    let isDragging = false;
+    let startX = 0;
+    let startY = 0;
+    let currentX = 0;
+    let currentY = 0;
+
+    function updateProgress() {
+        currentQuestionSpan.textContent = currentIndex + 1;
+
+        if (currentIndex >= cards.length) {
+            // All cards completed - reload page or show completion message
+            window.location.reload();
+        }
+    }
+
+    function removeCard(direction, skipAnswer = false) {
+        if (currentIndex >= cards.length) return;
+
+        const currentCard = cards[currentIndex];
+        const questionId = currentCard.dataset.questionId;
+
+        // Animate card out
+        currentCard.classList.add('animate-out');
+
+        if (direction === 'left') {
+            currentCard.style.transform = 'translateX(-100%) rotate(-30deg)';
+            currentCard.style.opacity = '0';
+            // Skip the question
+            fetch(`/dashboard/skip_question/${questionId}/?next=/dashboard/browse_questions/`, {
+                method: 'GET'
+            }).then(() => {
+                currentIndex++;
+                setTimeout(() => {
+                    updateProgress();
+                }, 300);
+            });
+        } else if (direction === 'right') {
+            currentCard.style.transform = 'translateX(100%) rotate(30deg)';
+            currentCard.style.opacity = '0';
+
+            if (skipAnswer) {
+                // Just animate without submitting (answer was already submitted)
+                currentIndex++;
+                setTimeout(() => {
+                    updateProgress();
+                }, 300);
+            } else {
+                // Check if an answer is selected, if yes, submit it
+                const form = currentCard.querySelector('.answer-form-inline');
+                const selectedAnswer = form.querySelector('input[name="answer"]:checked, input[name="answer"][type="number"]');
+
+                if (selectedAnswer && selectedAnswer.value) {
+                    submitAnswer(form);
+                } else {
+                    // No answer selected, just skip
+                    fetch(`/dashboard/skip_question/${questionId}/?next=/dashboard/browse_questions/`, {
+                        method: 'GET'
+                    }).then(() => {
+                        currentIndex++;
+                        setTimeout(() => {
+                            updateProgress();
+                        }, 300);
+                    });
+                }
+            }
+        }
+    }
+
+    function submitAnswer(form) {
+        const questionId = form.dataset.questionId;
+        const formData = new FormData(form);
+
+        fetch(`/dashboard/answer-ajax/${questionId}/`, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                currentIndex++;
+                setTimeout(() => {
+                    updateProgress();
+                }, 300);
+            } else {
+                // If submission failed, reset card position
+                const currentCard = cards[currentIndex];
+                currentCard.style.transform = 'translate(0, 0) rotate(0deg)';
+                currentCard.style.opacity = '1';
+                currentCard.classList.remove('animate-out');
+                alert('Failed to submit answer: ' + (data.error || 'Unknown error'));
+            }
+        })
+        .catch(error => {
+            // If submission failed, reset card position
+            const currentCard = cards[currentIndex];
+            currentCard.style.transform = 'translate(0, 0) rotate(0deg)';
+            currentCard.style.opacity = '1';
+            currentCard.classList.remove('animate-out');
+            alert('Error submitting answer');
+        });
+    }
+
+    function handleStart(e) {
+        if (currentIndex >= cards.length) return;
+
+        isDragging = true;
+        const currentCard = cards[currentIndex];
+        currentCard.classList.add('dragging');
+
+        const clientX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
+        const clientY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+
+        startX = clientX;
+        startY = clientY;
+    }
+
+    function handleMove(e) {
+        if (!isDragging || currentIndex >= cards.length) return;
+
+        e.preventDefault();
+        const currentCard = cards[currentIndex];
+
+        const clientX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
+        const clientY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+
+        currentX = clientX - startX;
+        currentY = clientY - startY;
+
+        const rotation = currentX * 0.1;
+        const opacity = 1 - Math.abs(currentX) / 300;
+
+        currentCard.style.transform = `translate(${currentX}px, ${currentY}px) rotate(${rotation}deg)`;
+        currentCard.style.opacity = Math.max(0.5, opacity);
+
+        // Visual feedback for swipe direction
+        if (Math.abs(currentX) > 50) {
+            if (currentX > 0) {
+                currentCard.style.borderColor = '#51cf66';
+                currentCard.style.boxShadow = '0 8px 40px rgba(81, 207, 102, 0.3)';
+            } else {
+                currentCard.style.borderColor = '#ff6b6b';
+                currentCard.style.boxShadow = '0 8px 40px rgba(255, 107, 107, 0.3)';
+            }
+        } else {
+            currentCard.style.borderColor = '#e2e8f0';
+            currentCard.style.boxShadow = '0 8px 40px rgba(0,0,0,0.12)';
+        }
+    }
+
+    function handleEnd(e) {
+        if (!isDragging || currentIndex >= cards.length) return;
+
+        isDragging = false;
+        const currentCard = cards[currentIndex];
+        currentCard.classList.remove('dragging');
+
+        // Reset visual feedback
+        currentCard.style.borderColor = '#e2e8f0';
+        currentCard.style.boxShadow = '0 8px 40px rgba(0,0,0,0.12)';
+
+        const threshold = 100;
+
+        if (Math.abs(currentX) > threshold) {
+            if (currentX > 0) {
+                removeCard('right');
+            } else {
+                removeCard('left');
+            }
+        } else {
+            // Snap back to center
+            currentCard.style.transform = 'translate(0, 0) rotate(0deg)';
+            currentCard.style.opacity = '1';
+        }
+
+        currentX = 0;
+        currentY = 0;
+    }
+
+    // Event listeners for touch and mouse
+    if (cardStack) {
+        cardStack.addEventListener('mousedown', handleStart);
+        cardStack.addEventListener('touchstart', handleStart, { passive: false });
+
+        document.addEventListener('mousemove', handleMove);
+        document.addEventListener('touchmove', handleMove, { passive: false });
+
+        document.addEventListener('mouseup', handleEnd);
+        document.addEventListener('touchend', handleEnd);
+    }
+
+    // Skip button handler
+    if (skipBtn) {
+        skipBtn.addEventListener('click', () => removeCard('left'));
+    }
+
+    // Form submission handlers
+    document.addEventListener('submit', function(e) {
+        if (e.target.classList.contains('answer-form-inline')) {
+            e.preventDefault();
+            const form = e.target;
+
+            // Animate card out and submit
+            const currentCard = cards[currentIndex];
+            currentCard.classList.add('animate-out');
+            currentCard.style.transform = 'translateX(100%) rotate(30deg)';
+            currentCard.style.opacity = '0';
+
+            submitAnswer(form);
+        }
+    });
+
+    // Auto-submit on radio button selection for better UX
+    document.addEventListener('change', function(e) {
+        if (e.target.type === 'radio' && e.target.name === 'answer') {
+            const form = e.target.closest('.answer-form-inline');
+            if (form) {
+                setTimeout(() => {
+                    // Animate card out and submit
+                    const currentCard = cards[currentIndex];
+                    currentCard.classList.add('animate-out');
+                    currentCard.style.transform = 'translateX(100%) rotate(30deg)';
+                    currentCard.style.opacity = '0';
+
+                    submitAnswer(form);
+                }, 500); // Small delay for better UX
+            }
+        }
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'ArrowLeft' || e.key === 'x' || e.key === 'X') {
+            removeCard('left');
+        } else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
+            removeCard('right');
+        }
+    });
+});
+</script>
+{% endblock %}
